@@ -621,7 +621,7 @@ export function App() {
         return;
       }
       const day = new Date().toISOString().slice(0, 10);
-      downloadJson(`excalisave-backup-${day}.json`, backup);
+      downloadJson(`drawstash-backup-${day}.json`, backup);
       setNotice(`Exported ${plural(backup.snapshots.length, "save")}.`);
     });
   }, [run]);
@@ -707,7 +707,7 @@ export function App() {
           className="flex w-[300px] max-h-[min(700px,calc(100vh-80px))] flex-col gap-2.5 rounded-[10px] bg-[#1e1e2e] p-3 text-[#cdd6f4] shadow-[0_4px_24px_rgba(0,0,0,0.35),0_0_0_1px_rgba(255,255,255,0.06)]"
           id={panelId}
           role="region"
-          aria-label="ExcaliSave"
+          aria-label="DrawStash"
         >
           <div
             className="flex cursor-grab touch-none select-none items-center justify-between gap-2 rounded-lg px-0 py-0.5 active:cursor-grabbing"
@@ -717,7 +717,7 @@ export function App() {
             }}
           >
             <div className="min-w-0 flex-1 text-sm font-semibold tracking-wide text-[#cba6f7]">
-              ExcaliSave
+              DrawStash
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <a
@@ -726,7 +726,7 @@ export function App() {
                 rel="noopener noreferrer"
                 className="flex size-8 items-center justify-center rounded-lg text-[#a6adc8] transition-colors hover:bg-white/10 hover:text-[#cdd6f4]"
                 title="View on GitHub"
-                aria-label="View ExcaliSave on GitHub"
+                aria-label="View DrawStash on GitHub"
                 onPointerDown={(e) => e.stopPropagation()}
               >
                 <GitHubIcon />
@@ -983,7 +983,7 @@ export function App() {
               type="button"
               disabled={busy}
               className="flex-1 cursor-pointer rounded-md border border-white/10 bg-transparent px-2 py-1.5 text-[12px] font-medium text-[#a6adc8] hover:bg-white/5 hover:text-[#cdd6f4] disabled:cursor-not-allowed disabled:opacity-40"
-              title="Add saves from an ExcaliSave backup file"
+              title="Add saves from an DrawStash backup file"
               onClick={() => importInputRef.current?.click()}
             >
               Import

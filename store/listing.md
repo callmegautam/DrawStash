@@ -8,7 +8,7 @@ Save, restore and organize named Excalidraw canvases, images included.
 
 ## Description
 
-ExcaliSave adds named saves to excalidraw.com.
+DrawStash adds named saves to excalidraw.com.
 
 - Save the canvas under a name, restore it later, and keep updating it with Ctrl+S
 - Images you pasted are saved with the drawing
@@ -20,7 +20,7 @@ ExcaliSave adds named saves to excalidraw.com.
 
 No account and no server. Your drawings stay in your browser unless you turn on sync.
 
-ExcaliSave is an independent project and is not affiliated with Excalidraw.
+DrawStash is an independent project and is not affiliated with Excalidraw.
 
 ## Category and language
 
@@ -34,7 +34,7 @@ Productivity (Chrome: Workflow and Planning). English.
 
 ## Privacy
 
-Privacy policy URL: https://github.com/callmegautam/ExcaliSave/blob/main/PRIVACY.md
+Privacy policy URL: https://github.com/callmegautam/DrawStash/blob/main/PRIVACY.md
 
 Single purpose: save and restore named Excalidraw drawings.
 
@@ -55,5 +55,5 @@ Firefox asks for sources because the code is bundled. Upload a zip of the reposi
 ## Publishing steps
 
 1. Merge to `main`, so the privacy policy URL works, then run `pnpm package`.
-2. Chrome: register at https://chrome.google.com/webstore/devconsole (one time fee), upload `excalisave-v<version>.zip`, fill the forms above, submit.
-3. Firefox: sign in at https://addons.mozilla.org/developers/, upload `excalisave-firefox-v<version>.zip` and the source zip, submit.
+2. Chrome: register at https://chrome.google.com/webstore/devconsole (one time fee), upload `drawstash-v<version>.zip`, fill the forms above, submit.
+3. Firefox: sign in at https://addons.mozilla.org/developers/, upload `drawstash-firefox-v<version>.zip` and the source zip, submit.

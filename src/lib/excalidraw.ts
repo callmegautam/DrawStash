@@ -1,5 +1,6 @@
 const LS_KEY_ELEMENTS = "excalidraw";
 const LS_KEY_APP_STATE = "excalidraw-state";
+// The excaliSave prefix is the old product name, kept so existing users keep their data.
 const LS_KEY_ACTIVE_SNAPSHOT = "excaliSave_activeSnapshotId";
 const LS_KEY_LINKED_FINGERPRINT = "excaliSave_linkedFingerprint";
 
