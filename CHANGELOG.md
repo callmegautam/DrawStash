@@ -1,8 +1,10 @@
 # Changelog
 
-All notable changes to ExcaliSave are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+All notable changes to DrawStash are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.3.0] - 2026-12-30
 
 ### Changed
 
@@ -71,7 +73,8 @@ First public version.
 - **New**, **Save** and **Save as**, with Save updating the linked file
 - List of saves with **Restore** and **Delete**
 
-[Unreleased]: https://github.com/callmegautam/ExcaliSave/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/callmegautam/ExcaliSave/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/callmegautam/ExcaliSave/compare/v0.0.1...v0.1.0
-[0.0.1]: https://github.com/callmegautam/ExcaliSave/releases/tag/v0.0.1
+[Unreleased]: https://github.com/callmegautam/DrawStash/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/callmegautam/DrawStash/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/callmegautam/DrawStash/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/callmegautam/DrawStash/compare/v0.0.1...v0.1.0
+[0.0.1]: https://github.com/callmegautam/DrawStash/releases/tag/v0.0.1
