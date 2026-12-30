@@ -1,6 +1,8 @@
 const LS_KEY_ELEMENTS = "excalidraw";
 const LS_KEY_APP_STATE = "excalidraw-state";
+// The excaliSave prefix is the old product name, kept so existing users keep their data.
 const LS_KEY_ACTIVE_SNAPSHOT = "excaliSave_activeSnapshotId";
+const LS_KEY_LINKED_FINGERPRINT = "excaliSave_linkedFingerprint";
 
 // Excalidraw stores pasted images through idb-keyval under this database/store.
 const FILES_DB = "files-db";
@@ -120,10 +122,20 @@ export function getActiveSnapshotId(): string | null {
   return readLocal(LS_KEY_ACTIVE_SNAPSHOT);
 }
 
-export function setActiveSnapshotId(id: string | null): void {
+/** Fingerprint of the save as this canvas last saw it, to notice outside changes. */
+export function getLinkedFingerprint(): string | null {
+  return readLocal(LS_KEY_LINKED_FINGERPRINT);
+}
+
+export function setActiveSnapshot(id: string | null, linkedFingerprint = ""): void {
   try {
-    if (id === null) window.localStorage.removeItem(LS_KEY_ACTIVE_SNAPSHOT);
-    else window.localStorage.setItem(LS_KEY_ACTIVE_SNAPSHOT, id);
+    if (id === null) {
+      window.localStorage.removeItem(LS_KEY_ACTIVE_SNAPSHOT);
+      window.localStorage.removeItem(LS_KEY_LINKED_FINGERPRINT);
+    } else {
+      window.localStorage.setItem(LS_KEY_ACTIVE_SNAPSHOT, id);
+      window.localStorage.setItem(LS_KEY_LINKED_FINGERPRINT, linkedFingerprint);
+    }
   } catch {
     /* storage unavailable, the link is a convenience only */
   }
@@ -241,7 +253,7 @@ export function clearCanvas(): void {
   } catch {
     /* ignore */
   }
-  setActiveSnapshotId(null);
+  setActiveSnapshot(null);
 }
 
 /** Legacy v0.0.1 storage, read once for migration. */

@@ -1,8 +1,22 @@
 # Changelog
 
-All notable changes to ExcaliSave are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+All notable changes to DrawStash are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.3.0] - 2026-12-30
+
+### Changed
+
+- Renamed from ExcaliSave to DrawStash, with a new icon. Existing saves and backup files keep working
+
+### Added
+
+- Folders for saves, with a folder filter
+- Version history: up to 20 earlier versions of each save, restorable from the list
+- Sync between browsers through a secret gist in your own GitHub account
+- Firefox build
+- A warning, and paused autosave, when the linked save was changed by another tab or a sync
 
 ## [0.2.0] - 2026-11-13
 
@@ -59,7 +73,8 @@ First public version.
 - **New**, **Save** and **Save as**, with Save updating the linked file
 - List of saves with **Restore** and **Delete**
 
-[Unreleased]: https://github.com/callmegautam/ExcaliSave/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/callmegautam/ExcaliSave/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/callmegautam/ExcaliSave/compare/v0.0.1...v0.1.0
-[0.0.1]: https://github.com/callmegautam/ExcaliSave/releases/tag/v0.0.1
+[Unreleased]: https://github.com/callmegautam/DrawStash/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/callmegautam/DrawStash/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/callmegautam/DrawStash/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/callmegautam/DrawStash/compare/v0.0.1...v0.1.0
+[0.0.1]: https://github.com/callmegautam/DrawStash/releases/tag/v0.0.1

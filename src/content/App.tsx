@@ -16,10 +16,11 @@ import {
   currentFingerprint,
   fingerprint,
   getActiveSnapshotId,
+  getLinkedFingerprint,
   markRestored,
   readCanvas,
   readElementsRaw,
-  setActiveSnapshotId,
+  setActiveSnapshot as storeActiveSnapshot,
   takeRestoredMark,
   writeCanvas,
 } from "../lib/excalidraw";
@@ -39,6 +40,7 @@ import {
   onSnapshotsChanged,
   rebaselineFingerprint,
   restoreDeleted,
+  setFolder,
   setPrefs,
   sortSnapshots,
   updateSnapshot,
@@ -48,10 +50,14 @@ import {
   type SnapshotMeta,
   type SortOrder,
 } from "../lib/storage";
+import { getVersionData, type Version } from "../lib/history";
+import { plural } from "./format";
+import { SnapshotRow } from "./snapshot-row";
 
 const UNDO_MS = 8000;
 const FLASH_MS = 2500;
 const WATCH_MS = 1000;
+const ALL_FOLDERS = "";
 const SHORTCUT_LABEL = /Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd+S" : "Ctrl+S";
 
 type SaveResult =
@@ -79,23 +85,8 @@ function downloadJson(filename: string, value: unknown): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
-
 function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
-}
-
-function formatWhen(ts: number): string {
-  try {
-    return new Date(ts).toLocaleString(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  } catch {
-    return String(ts);
-  }
 }
 
 function formatTime(ts: number): string {
@@ -127,6 +118,7 @@ function GitHubIcon({ className }: { className?: string }) {
 export function App() {
   const panelId = useId();
   const saveNameFieldId = useId();
+  const folderListId = useId();
   const fabGradId = useId().replace(/:/g, "");
   const hostRef = useRef<HTMLDivElement | null>(null);
   const saveNameInputRef = useRef<HTMLInputElement | null>(null);
@@ -147,6 +139,8 @@ export function App() {
   const [undo, setUndo] = useState<Undo | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
+  const [folderFilter, setFolderFilter] = useState(ALL_FOLDERS);
+  const [linkedFp, setLinkedFp] = useState(() => getLinkedFingerprint());
   const [prefs, setPrefsState] = useState<Prefs>(DEFAULT_PREFS);
   const [canvasFp, setCanvasFp] = useState(() => currentFingerprint());
   const [flash, setFlash] = useState<Flash | null>(null);
@@ -161,9 +155,10 @@ export function App() {
     [snapshots, activeId],
   );
 
-  const linkActive = useCallback((id: string | null) => {
-    setActiveSnapshotId(id);
+  const linkActive = useCallback((id: string | null, fp = "") => {
+    storeActiveSnapshot(id, fp);
     setActiveId(id);
+    setLinkedFp(fp);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -220,11 +215,13 @@ export function App() {
       if (!changed && Date.now() - started < 3000) return;
       window.clearInterval(timer);
       if (changed && getActiveSnapshotId() === restoredId) {
-        rebaselineFingerprint(restoredId, fingerprint(raw)).catch(() => undefined);
+        const fp = fingerprint(raw);
+        linkActive(restoredId, fp);
+        rebaselineFingerprint(restoredId, fp).catch(() => undefined);
       }
     }, 150);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [linkActive]);
 
   useEffect(() => {
     let lastRaw: string | null | undefined;
@@ -406,15 +403,19 @@ export function App() {
       : `Saved "${label}".`;
 
   const saveLinked = useCallback(
-    async (snap: SnapshotMeta, label?: string): Promise<SaveResult> => {
+    async (
+      snap: SnapshotMeta,
+      { label, isAutosave }: { label?: string; isAutosave?: boolean } = {},
+    ): Promise<SaveResult> => {
       const data = await readCanvas();
       if (!data) return { kind: "empty" };
-      const meta = await updateSnapshot(snap.id, data, label);
+      const meta = await updateSnapshot(snap.id, data, { label, isAutosave });
       if (!meta) {
         linkActive(null);
         await refresh();
         return { kind: "gone" };
       }
+      linkActive(meta.id, meta.fingerprint);
       await refresh();
       setCanvasFp(meta.fingerprint);
       return { kind: "ok", meta, missing: countMissingImages(data) };
@@ -428,7 +429,7 @@ export function App() {
         setError("No file is linked. Use Save as to create one.");
         return;
       }
-      const result = await saveLinked(activeSnapshot, saveName);
+      const result = await saveLinked(activeSnapshot, { label: saveName });
       if (result.kind === "empty") {
         setError("Nothing to save: the canvas is empty.");
       } else if (result.kind === "gone") {
@@ -447,14 +448,18 @@ export function App() {
         setError("Nothing to save: the canvas is empty.");
         return;
       }
-      const meta = await createSnapshot(saveName.trim() || defaultSaveLabel(), data);
+      const meta = await createSnapshot(
+        saveName.trim() || defaultSaveLabel(),
+        data,
+        folderFilter || undefined,
+      );
       setSaveName("");
       await refresh();
-      linkActive(meta.id);
+      linkActive(meta.id, meta.fingerprint);
       setCanvasFp(meta.fingerprint);
       setNotice(savedNotice(meta.label, countMissingImages(data)));
     });
-  }, [linkActive, refresh, run, saveName]);
+  }, [folderFilter, linkActive, refresh, run, saveName]);
 
   const shortcutRef = useRef<() => void>(() => undefined);
   shortcutRef.current = () => {
@@ -480,12 +485,16 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, []);
 
+  // The save moved on without this canvas (another tab or a sync).
+  const isStale =
+    activeSnapshot !== null && !!linkedFp && linkedFp !== activeSnapshot.fingerprint;
+
   const autosaveRef = useRef<() => void>(() => undefined);
   autosaveRef.current = () => {
-    if (busyRef.current || !activeSnapshot || !hasUnsavedChanges()) return;
+    if (busyRef.current || !activeSnapshot || isStale || !hasUnsavedChanges()) return;
     busyRef.current = true;
     setBusy(true);
-    saveLinked(activeSnapshot)
+    saveLinked(activeSnapshot, { isAutosave: true })
       .then((result) => {
         if (result.kind === "ok") setLastAutosave(Date.now());
       })
@@ -511,11 +520,23 @@ export function App() {
 
   const isDirty = activeSnapshot !== null && canvasFp !== activeSnapshot.fingerprint;
 
+  const folders = useMemo(
+    () => [...new Set(snapshots.flatMap((s) => s.folder ?? []))].sort(),
+    [snapshots],
+  );
+
+  useEffect(() => {
+    if (folderFilter && !folders.includes(folderFilter)) setFolderFilter(ALL_FOLDERS);
+  }, [folderFilter, folders]);
+
   const visibleSnapshots = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const sorted = sortSnapshots(snapshots, prefs.sort);
-    return q ? sorted.filter((s) => s.label.toLowerCase().includes(q)) : sorted;
-  }, [snapshots, prefs.sort, query]);
+    return sortSnapshots(snapshots, prefs.sort).filter(
+      (s) =>
+        (!folderFilter || s.folder === folderFilter) &&
+        (!q || s.label.toLowerCase().includes(q)),
+    );
+  }, [snapshots, prefs.sort, query, folderFilter]);
 
   const handleRestore = useCallback(
     (snap: SnapshotMeta) => {
@@ -527,13 +548,42 @@ export function App() {
             return;
           }
           await writeCanvas(data);
-          linkActive(snap.id);
+          linkActive(snap.id, snap.fingerprint);
           markRestored(snap.id);
           window.location.reload();
         });
       });
     },
     [guardUnsaved, linkActive, run],
+  );
+
+  const handleRestoreVersion = useCallback(
+    (snap: SnapshotMeta, version: Version) => {
+      guardUnsaved("Discard and restore", () => {
+        void run(async () => {
+          const data = await getVersionData(version.id);
+          if (!data) {
+            setError(`Could not restore that version of "${snap.label}": its data is missing.`);
+            return;
+          }
+          await writeCanvas(data);
+          // Linked at the current fingerprint: the old version shows as unsaved.
+          linkActive(snap.id, snap.fingerprint);
+          window.location.reload();
+        });
+      });
+    },
+    [guardUnsaved, linkActive, run],
+  );
+
+  const handleMove = useCallback(
+    (snap: SnapshotMeta, folder: string) => {
+      void run(async () => {
+        await setFolder(snap.id, folder);
+        await refresh();
+      });
+    },
+    [refresh, run],
   );
 
   const handleDelete = useCallback(
@@ -559,7 +609,7 @@ export function App() {
     void run(async () => {
       await restoreDeleted(undo.deleted);
       await refresh();
-      if (undo.wasActive) linkActive(undo.deleted.meta.id);
+      if (undo.wasActive) linkActive(undo.deleted.meta.id, undo.deleted.meta.fingerprint);
     });
   }, [linkActive, refresh, run, undo]);
 
@@ -571,7 +621,7 @@ export function App() {
         return;
       }
       const day = new Date().toISOString().slice(0, 10);
-      downloadJson(`excalisave-backup-${day}.json`, backup);
+      downloadJson(`drawstash-backup-${day}.json`, backup);
       setNotice(`Exported ${plural(backup.snapshots.length, "save")}.`);
     });
   }, [run]);
@@ -600,55 +650,6 @@ export function App() {
       else handleSaveAs();
     },
     [activeSnapshot, busy, handleSaveAs, handleSaveUpdate],
-  );
-
-  const rows = useMemo(
-    () =>
-      visibleSnapshots.map((s) => (
-        <div
-          key={s.id}
-          className={`flex items-center gap-2 rounded-lg border bg-[#313244] p-2 ${s.id === activeId ? "border-[#89b4fa]/50" : "border-white/5"}`}
-        >
-          <div className="h-[44px] w-[70px] shrink-0 overflow-hidden rounded-md bg-white/90">
-            {thumbs[s.id] && (
-              <img
-                src={thumbs[s.id]}
-                alt=""
-                className="size-full object-cover"
-                draggable={false}
-              />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate font-medium text-[#f5c2e7]" title={s.label}>
-              {s.label}
-            </div>
-            <div className="mt-0.5 text-[11px] text-[#6c7086]">
-              {formatWhen(s.updatedAt)}
-              {s.imageCount > 0 && ` · ${plural(s.imageCount, "image")}`}
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <button
-              type="button"
-              disabled={busy}
-              className="cursor-pointer rounded-md border-0 bg-[#a6e3a1] px-2 py-1 text-[11px] font-semibold text-[#11111b] hover:bg-[#b8f2b3] disabled:cursor-not-allowed disabled:opacity-40"
-              onClick={() => handleRestore(s)}
-            >
-              Restore
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              className="cursor-pointer rounded-md border border-[rgba(243,139,168,0.35)] bg-transparent px-2 py-1 text-[11px] font-semibold text-[#f38ba8] hover:bg-[rgba(243,139,168,0.12)] disabled:cursor-not-allowed disabled:opacity-40"
-              onClick={() => handleDelete(s)}
-            >
-              Delete
-            </button>
-          </div>
-        </div>
-      )),
-    [activeId, busy, visibleSnapshots, thumbs, handleDelete, handleRestore],
   );
 
   return (
@@ -703,10 +704,10 @@ export function App() {
       )}
       {open && (
         <div
-          className="flex w-[300px] max-h-[min(600px,calc(100vh-80px))] flex-col gap-2.5 rounded-[10px] bg-[#1e1e2e] p-3 text-[#cdd6f4] shadow-[0_4px_24px_rgba(0,0,0,0.35),0_0_0_1px_rgba(255,255,255,0.06)]"
+          className="flex w-[300px] max-h-[min(700px,calc(100vh-80px))] flex-col gap-2.5 rounded-[10px] bg-[#1e1e2e] p-3 text-[#cdd6f4] shadow-[0_4px_24px_rgba(0,0,0,0.35),0_0_0_1px_rgba(255,255,255,0.06)]"
           id={panelId}
           role="region"
-          aria-label="ExcaliSave"
+          aria-label="DrawStash"
         >
           <div
             className="flex cursor-grab touch-none select-none items-center justify-between gap-2 rounded-lg px-0 py-0.5 active:cursor-grabbing"
@@ -716,7 +717,7 @@ export function App() {
             }}
           >
             <div className="min-w-0 flex-1 text-sm font-semibold tracking-wide text-[#cba6f7]">
-              ExcaliSave
+              DrawStash
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <a
@@ -725,7 +726,7 @@ export function App() {
                 rel="noopener noreferrer"
                 className="flex size-8 items-center justify-center rounded-lg text-[#a6adc8] transition-colors hover:bg-white/10 hover:text-[#cdd6f4]"
                 title="View on GitHub"
-                aria-label="View ExcaliSave on GitHub"
+                aria-label="View DrawStash on GitHub"
                 onPointerDown={(e) => e.stopPropagation()}
               >
                 <GitHubIcon />
@@ -798,6 +799,12 @@ export function App() {
                     <span className="shrink-0 text-[#a6e3a1]">Saved</span>
                   )}
                 </div>
+                {isStale && (
+                  <div className="mt-0.5 text-[#f9e2af]">
+                    Changed elsewhere. Restore it to load that version; saving overwrites it.
+                    Autosave is paused.
+                  </div>
+                )}
                 <div className="mt-0.5">
                   Save ({SHORTCUT_LABEL}) updates it; Save as creates a new one.
                   {lastAutosave !== null && ` Autosaved ${formatTime(lastAutosave)}.`}
@@ -875,6 +882,26 @@ export function App() {
             <div className="mb-1.5 text-[11px] uppercase tracking-wider text-[#a6adc8]">
               Saved{snapshots.length > 0 && ` (${snapshots.length})`}
             </div>
+            <datalist id={folderListId}>
+              {folders.map((folder) => (
+                <option key={folder} value={folder} />
+              ))}
+            </datalist>
+            {folders.length > 0 && (
+              <select
+                aria-label="Folder filter"
+                value={folderFilter}
+                onChange={(e) => setFolderFilter(e.target.value)}
+                className="mb-1.5 cursor-pointer rounded-md border border-white/10 bg-[#181825] px-1.5 py-1.5 text-[12px] text-[#cdd6f4] outline-none focus:border-[#89b4fa]"
+              >
+                <option value={ALL_FOLDERS}>All folders</option>
+                {folders.map((folder) => (
+                  <option key={folder} value={folder}>
+                    {folder}
+                  </option>
+                ))}
+              </select>
+            )}
             {snapshots.length > 1 && (
               <div className="mb-1.5 flex gap-1.5">
                 <input
@@ -908,7 +935,20 @@ export function App() {
                   No saves match "{query.trim()}".
                 </div>
               ) : (
-                rows
+                visibleSnapshots.map((s) => (
+                  <SnapshotRow
+                    key={s.id}
+                    snapshot={s}
+                    thumb={thumbs[s.id]}
+                    isActive={s.id === activeId}
+                    isBusy={busy}
+                    folderListId={folderListId}
+                    onRestore={handleRestore}
+                    onDelete={handleDelete}
+                    onMove={handleMove}
+                    onRestoreVersion={handleRestoreVersion}
+                  />
+                ))
               )}
             </div>
           </div>
@@ -943,10 +983,22 @@ export function App() {
               type="button"
               disabled={busy}
               className="flex-1 cursor-pointer rounded-md border border-white/10 bg-transparent px-2 py-1.5 text-[12px] font-medium text-[#a6adc8] hover:bg-white/5 hover:text-[#cdd6f4] disabled:cursor-not-allowed disabled:opacity-40"
-              title="Add saves from an ExcaliSave backup file"
+              title="Add saves from an DrawStash backup file"
               onClick={() => importInputRef.current?.click()}
             >
               Import
+            </button>
+            <button
+              type="button"
+              className="flex-1 cursor-pointer rounded-md border border-white/10 bg-transparent px-2 py-1.5 text-[12px] font-medium text-[#a6adc8] hover:bg-white/5 hover:text-[#cdd6f4]"
+              title="Sync saves through a GitHub gist"
+              onClick={() => {
+                void chrome.runtime.sendMessage("open-options").catch((err) => {
+                  setError(errorText(err));
+                });
+              }}
+            >
+              Sync
             </button>
             <input
               ref={importInputRef}

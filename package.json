@@ -1,7 +1,7 @@
 {
-  "name": "excali-save",
+  "name": "drawstash",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "description": "Chrome extension for excalidraw.com: save, restore and update named canvas snapshots, images included.",
   "author": {
@@ -11,15 +11,16 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/callmegautam/ExcaliSave.git"
+    "url": "https://github.com/callmegautam/DrawStash.git"
   },
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:firefox": "tsc --noEmit && vite build --mode firefox",
     "preview": "vite preview",
-    "package": "pnpm build && cd dist && zip -qr ../excalisave-v$npm_package_version.zip .",
-    "generate-icons": "cd public && magick logo.jpeg -resize 16x16 -strip icon16.png && magick logo.jpeg -resize 32x32 -strip icon32.png && magick logo.jpeg -resize 48x48 -strip icon48.png && magick logo.jpeg -resize 128x128 -strip icon128.png"
+    "package": "pnpm build && pnpm build:firefox && (cd dist && zip -qr ../drawstash-v$npm_package_version.zip .) && (cd dist-firefox && zip -qr ../drawstash-firefox-v$npm_package_version.zip .)",
+    "generate-icons": "cd public && magick -background none logo.svg -resize 16x16 -strip icon16.png && magick -background none logo.svg -resize 32x32 -strip icon32.png && magick -background none logo.svg -resize 48x48 -strip icon48.png && magick -background none logo.svg -resize 128x128 -strip icon128.png"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.2.2",

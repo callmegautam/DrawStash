@@ -15,5 +15,5 @@ labels: bug
 
 **Environment**
 
-- ExcaliSave version (from `chrome://extensions`):
+- DrawStash version (from `chrome://extensions`):
 - Chrome version:
