@@ -4,6 +4,14 @@ All notable changes to ExcaliSave are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Folders for saves, with a folder filter
+- Version history: up to 20 earlier versions of each save, restorable from the list
+- Sync between browsers through a secret gist in your own GitHub account
+- Firefox build
+- A warning, and paused autosave, when the linked save was changed by another tab or a sync
+
 ## [0.2.0] - 2026-11-13
 
 Nicer to use: find saves quickly, see what they are, and stop losing work between saves.

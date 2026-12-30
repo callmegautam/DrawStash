@@ -6,12 +6,14 @@ import {
   type BinaryFile,
   type CanvasData,
 } from "./excalidraw";
+import { putHistory, recordVersion, takeHistory, type History } from "./history";
 import { renderThumbnail } from "./thumbnail";
 
 const KEY_INDEX = "index";
 const KEY_PREFS = "prefs";
-const dataKey = (id: string) => `snap:${id}`;
-const thumbKey = (id: string) => `thumb:${id}`;
+const KEY_DELETED = "deleted";
+export const dataKey = (id: string) => `snap:${id}`;
+export const thumbKey = (id: string) => `thumb:${id}`;
 
 export const EXPORT_FORMAT = "excalisave-backup";
 export const EXPORT_VERSION = 1;
@@ -23,6 +25,10 @@ export type SnapshotMeta = {
   updatedAt: number;
   fingerprint: string;
   imageCount: number;
+  folder?: string;
+  // Bumped by changes that must win a sync without counting as a new save.
+  movedAt?: number;
+  isAutosave?: boolean;
 };
 
 export type ExportedSnapshot = SnapshotMeta & CanvasData;
@@ -36,7 +42,7 @@ export type ExportFile = {
 
 export class StorageError extends Error {}
 
-function friendly(err: unknown, action: string): StorageError {
+export function friendly(err: unknown, action: string): StorageError {
   const msg = err instanceof Error ? err.message : String(err);
   if (/context invalidated/i.test(msg)) {
     return new StorageError(
@@ -54,7 +60,7 @@ async function get<T>(key: string): Promise<T | undefined> {
   return res[key] as T | undefined;
 }
 
-function isMeta(x: unknown): x is SnapshotMeta {
+export function isMeta(x: unknown): x is SnapshotMeta {
   if (x === null || typeof x !== "object") return false;
   const o = x as Record<string, unknown>;
   return (
@@ -67,7 +73,7 @@ function isMeta(x: unknown): x is SnapshotMeta {
   );
 }
 
-function isCanvasData(x: unknown): x is CanvasData {
+export function isCanvasData(x: unknown): x is CanvasData {
   if (x === null || typeof x !== "object") return false;
   const o = x as Record<string, unknown>;
   return (
@@ -78,13 +84,32 @@ function isCanvasData(x: unknown): x is CanvasData {
   );
 }
 
-async function readIndex(): Promise<SnapshotMeta[]> {
+export async function readIndex(): Promise<SnapshotMeta[]> {
   const raw = await get<unknown>(KEY_INDEX);
   return Array.isArray(raw) ? raw.filter(isMeta) : [];
 }
 
-function metaFor(
-  base: Pick<SnapshotMeta, "id" | "label" | "createdAt" | "updatedAt">,
+export async function writeIndex(index: SnapshotMeta[]): Promise<void> {
+  await chrome.storage.local.set({ [KEY_INDEX]: index });
+}
+
+/** When each deleted save was removed, so a sync does not bring it back. */
+export async function readDeleted(): Promise<Record<string, number>> {
+  return (await get<Record<string, number>>(KEY_DELETED)) ?? {};
+}
+
+export async function writeDeleted(deleted: Record<string, number>): Promise<void> {
+  await chrome.storage.local.set({ [KEY_DELETED]: deleted });
+}
+
+async function forgetDeleted(ids: string[]): Promise<void> {
+  const deleted = await readDeleted();
+  for (const id of ids) delete deleted[id];
+  await writeDeleted(deleted);
+}
+
+export function metaFor(
+  base: Omit<SnapshotMeta, "fingerprint" | "imageCount">,
   data: CanvasData,
 ): SnapshotMeta {
   return {
@@ -123,10 +148,11 @@ export async function getSnapshotData(id: string): Promise<CanvasData | null> {
 export async function createSnapshot(
   label: string,
   data: CanvasData,
+  folder?: string,
 ): Promise<SnapshotMeta> {
   const now = Date.now();
   const meta = metaFor(
-    { id: crypto.randomUUID(), label, createdAt: now, updatedAt: now },
+    { id: crypto.randomUUID(), label, createdAt: now, updatedAt: now, folder },
     data,
   );
   try {
@@ -140,10 +166,15 @@ export async function createSnapshot(
   }
 }
 
+interface UpdateOptions {
+  label?: string;
+  isAutosave?: boolean;
+}
+
 export async function updateSnapshot(
   id: string,
   data: CanvasData,
-  label?: string,
+  { label, isAutosave = false }: UpdateOptions = {},
 ): Promise<SnapshotMeta | null> {
   try {
     const index = await readIndex();
@@ -152,9 +183,20 @@ export async function updateSnapshot(
     const prev = index[i];
     const nextLabel = label?.trim() ? label.trim() : prev.label;
     const meta = metaFor(
-      { id, label: nextLabel, createdAt: prev.createdAt, updatedAt: Date.now() },
+      { ...prev, label: nextLabel, updatedAt: Date.now(), isAutosave },
       data,
     );
+    const prevData = await getSnapshotData(id);
+    if (prevData && prev.fingerprint !== meta.fingerprint) {
+      await recordVersion({
+        snapshotId: id,
+        data: prevData,
+        savedAt: prev.updatedAt,
+        fingerprint: prev.fingerprint,
+        // Only an autosaved head may be skipped; a manual save is always kept.
+        isAutosave: prev.isAutosave === true,
+      });
+    }
     const next = [...index];
     next[i] = meta;
     const thumb = await thumbnailEntry(id, data);
@@ -179,9 +221,22 @@ export async function rebaselineFingerprint(id: string, fp: string): Promise<voi
   await chrome.storage.local.set({ [KEY_INDEX]: next });
 }
 
+export async function setFolder(id: string, folder: string): Promise<void> {
+  try {
+    const index = await readIndex();
+    const next = index.map((s) =>
+      s.id === id ? { ...s, folder: folder.trim() || undefined, movedAt: Date.now() } : s,
+    );
+    await writeIndex(next);
+  } catch (err) {
+    throw friendly(err, "move the save");
+  }
+}
+
 export type DeletedSnapshot = {
   meta: SnapshotMeta;
   data: CanvasData | null;
+  history: History;
   position: number;
 };
 
@@ -196,7 +251,9 @@ export async function deleteSnapshot(id: string): Promise<DeletedSnapshot | null
       [KEY_INDEX]: index.filter((s) => s.id !== id),
     });
     await chrome.storage.local.remove([dataKey(id), thumbKey(id)]);
-    return { meta, data, position };
+    const history = await takeHistory(id);
+    await writeDeleted({ ...(await readDeleted()), [id]: Date.now() });
+    return { meta, data, history, position };
   } catch (err) {
     throw friendly(err, "delete");
   }
@@ -208,9 +265,12 @@ export async function restoreDeleted(deleted: DeletedSnapshot): Promise<void> {
     const index = await readIndex();
     if (index.some((s) => s.id === deleted.meta.id)) return;
     const next = [...index];
-    next.splice(Math.min(deleted.position, next.length), 0, deleted.meta);
+    const meta = { ...deleted.meta, movedAt: Date.now() };
+    next.splice(Math.min(deleted.position, next.length), 0, meta);
     await chrome.storage.local.set({ [dataKey(deleted.meta.id)]: deleted.data });
     await chrome.storage.local.set({ [KEY_INDEX]: next });
+    await putHistory(deleted.meta.id, deleted.history);
+    await forgetDeleted([deleted.meta.id]);
   } catch (err) {
     throw friendly(err, "undo the delete");
   }
@@ -278,6 +338,7 @@ export async function importAll(text: string): Promise<ImportResult> {
   try {
     const index = await readIndex();
     const known = new Set(index.map((s) => s.id));
+    const deleted = await readDeleted();
     const added: SnapshotMeta[] = [];
     const writes: Record<string, CanvasData> = {};
     let skipped = 0;
@@ -300,6 +361,8 @@ export async function importAll(text: string): Promise<ImportResult> {
           label: typeof s.label === "string" && s.label.trim() ? s.label : "Imported",
           createdAt,
           updatedAt: typeof s.updatedAt === "number" ? s.updatedAt : createdAt,
+          folder: typeof s.folder === "string" ? s.folder : undefined,
+          movedAt: s.id in deleted ? Date.now() : undefined,
         },
         data,
       );
@@ -311,6 +374,7 @@ export async function importAll(text: string): Promise<ImportResult> {
     if (added.length > 0) {
       await chrome.storage.local.set(writes);
       await chrome.storage.local.set({ [KEY_INDEX]: [...added, ...index] });
+      await forgetDeleted(added.map((s) => s.id));
     }
     return { added: added.length, skipped };
   } catch (err) {
