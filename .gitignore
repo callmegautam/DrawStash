@@ -4,7 +4,7 @@ node_modules
 # Build
 dist
 dist-firefox
-excalisave-*.zip
+drawstash-*.zip
 *.local
 
 # Logs

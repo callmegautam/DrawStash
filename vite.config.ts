@@ -10,7 +10,7 @@ const firefoxManifest = {
   background: { scripts: [manifest.background.service_worker], type: "module" },
   browser_specific_settings: {
     gecko: {
-      id: "excalisave@callmegautam.github.io",
+      id: "drawstash@callmegautam.github.io",
       strict_min_version: "140.0",
       data_collection_permissions: {
         required: ["none"],

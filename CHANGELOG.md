@@ -4,6 +4,10 @@ All notable changes to ExcaliSave are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- Renamed from ExcaliSave to DrawStash, with a new icon. Existing saves and backup files keep working
+
 ### Added
 
 - Folders for saves, with a folder filter

@@ -26,10 +26,10 @@ import {
 import { planSync, revisionOf, type SyncState } from "./sync-plan";
 
 const KEY_SYNC = "sync";
-const MANIFEST = "excalisave.json";
-const MANIFEST_FORMAT = "excalisave-sync";
+const MANIFEST = "drawstash.json";
+const MANIFEST_FORMAT = "drawstash-sync";
 const MANIFEST_VERSION = 1;
-const GIST_DESCRIPTION = "ExcaliSave sync";
+const GIST_DESCRIPTION = "DrawStash sync";
 // GitHub serves gist files in full only up to this size.
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const BATCH_BYTES = 8 * 1024 * 1024;
@@ -88,10 +88,10 @@ async function readManifest(gist: Gist): Promise<SyncState> {
     version?: number;
   };
   if (parsed.format !== MANIFEST_FORMAT || !Array.isArray(parsed.snapshots)) {
-    throw new StorageError("The sync gist does not hold ExcaliSave data.");
+    throw new StorageError("The sync gist does not hold DrawStash data.");
   }
   if ((parsed.version ?? 0) > MANIFEST_VERSION) {
-    throw new StorageError("The sync gist was written by a newer ExcaliSave. Update first.");
+    throw new StorageError("The sync gist was written by a newer DrawStash. Update first.");
   }
   return { snapshots: parsed.snapshots.filter(isMeta), deleted: parsed.deleted ?? {} };
 }

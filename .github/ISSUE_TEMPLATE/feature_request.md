@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea for ExcaliSave
+about: Suggest an idea for DrawStash
 labels: enhancement
 ---
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for wanting to help. ExcaliSave is small, so the process is light.
+Thanks for wanting to help. DrawStash is small, so the process is light.
 
 ## Setup
 

@@ -46,7 +46,7 @@ export function friendly(err: unknown, action: string): StorageError {
   const msg = err instanceof Error ? err.message : String(err);
   if (/context invalidated/i.test(msg)) {
     return new StorageError(
-      "ExcaliSave was updated or reloaded. Refresh this page and try again.",
+      "DrawStash was updated or reloaded. Refresh this page and try again.",
     );
   }
   if (/quota/i.test(msg)) {
@@ -327,11 +327,11 @@ export async function importAll(text: string): Promise<ImportResult> {
     typeof file.version !== "number" ||
     !Array.isArray(file.snapshots)
   ) {
-    throw new StorageError("That file is not an ExcaliSave backup.");
+    throw new StorageError("That file is not an DrawStash backup.");
   }
   if (file.version > EXPORT_VERSION) {
     throw new StorageError(
-      "That backup was made by a newer ExcaliSave. Update the extension first.",
+      "That backup was made by a newer DrawStash. Update the extension first.",
     );
   }
 

@@ -3,14 +3,14 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import contentStyles from "./content.css?inline";
 
-const HOST_ID = "excali-save-root";
+const HOST_ID = "drawstash-root";
 
 function mount() {
   if (document.getElementById(HOST_ID)) return;
 
   const host = document.createElement("div");
   host.id = HOST_ID;
-  host.setAttribute("data-excali-save", "");
+  host.setAttribute("data-drawstash", "");
 
   // Events from inside the shadow root reach Excalidraw retargeted to this host,
   // so it cannot tell they came from a text field and would run its shortcuts

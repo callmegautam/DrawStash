@@ -8,7 +8,7 @@ import {
   type SyncSettings,
 } from "../lib/sync";
 
-const TOKEN_URL = "https://github.com/settings/tokens/new?scopes=gist&description=ExcaliSave";
+const TOKEN_URL = "https://github.com/settings/tokens/new?scopes=gist&description=DrawStash";
 
 const button =
   "cursor-pointer rounded-lg border border-white/15 bg-[#313244] px-3 py-2 text-sm font-semibold hover:bg-[#45475a] disabled:cursor-not-allowed disabled:opacity-40";
@@ -74,7 +74,7 @@ export const Options = () => {
 
   return (
     <main className="mx-auto flex max-w-lg flex-col gap-4 p-6 text-sm leading-relaxed">
-      <h1 className="m-0 text-xl font-semibold text-[#cba6f7]">ExcaliSave sync</h1>
+      <h1 className="m-0 text-xl font-semibold text-[#cba6f7]">DrawStash sync</h1>
       <p className="m-0">
         Sync your saves between browsers through a gist in your own GitHub account. It is a secret
         gist: not listed, but anyone who has its link can read it, so do not sync drawings that must
